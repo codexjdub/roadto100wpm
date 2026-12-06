@@ -1,4 +1,4 @@
-// Where the words come from: word lists, texts, your own text, and drills built from your history.
+// Word sources, prose selectors, rollover flow drills, weak-pair/trigram drills, and trouble-word mastery.
 (function () {
   const RT = (window.RT = window.RT || {});
 
@@ -12,7 +12,6 @@
     return a;
   }
 
-  // Pasted text often has curly quotes, dashes and accents that aren't on the keyboard.
   function normalize(text) {
     return text
       .replace(/[\u2018\u2019\u201a\u201b]/g, "'")
@@ -41,6 +40,22 @@
       const out = [];
       while (out.length < n) {
         const w = pick(list);
+        if (w !== prev) { out.push(w); prev = w; }
+      }
+      return out;
+    };
+    return { initial: () => take(80), more: take };
+  }
+
+  // Progressive vocabulary blend: at <85 WPM uses top 200; above 85 WPM blends in WORDS_LARGE.
+  function progressiveWords(avgWpm) {
+    if (!avgWpm || avgWpm < 85) return randomWords(window.WORDS_200);
+    const largeRatio = avgWpm >= 95 ? 0.65 : 0.4;
+    let prev = "";
+    const take = (n) => {
+      const out = [];
+      while (out.length < n) {
+        const w = Math.random() < largeRatio ? pick(window.WORDS_LARGE) : pick(window.WORDS_200);
         if (w !== prev) { out.push(w); prev = w; }
       }
       return out;
@@ -78,34 +93,64 @@
     return { initial: () => words };
   }
 
-  // ---------------------------------------------------------- weak pairs
+  // ---------------------------------------------------- rollover flow drill
 
-  // Same-finger pairs are slow for most people; used until there's enough of your own data.
-  const DEFAULT_PAIRS = ["ed", "de", "ce", "un", "my", "br", "gr", "ft", "ny", "lo", "ol", "ki", "sw", "rt", "tr"];
-
-  function weakPairList(sessions) {
-    const rows = RT.stats.weakPairs(sessions);
-    if (rows.length < 20) return { pairs: DEFAULT_PAIRS.slice(0, 8), fromHistory: false };
-    return { pairs: rows.slice(0, 8).map((r) => r.bg), fromHistory: true, rows: rows.slice(0, 8) };
+  // Words with high hand alternation (L-R-L-R...) so overlapping keystrokes feel natural.
+  function alternationRatio(word) {
+    if (word.length < 3) return 0;
+    let alt = 0;
+    let pairs = 0;
+    for (let i = 0; i < word.length - 1; i++) {
+      pairs++;
+      if (RT.stats.isAlternatingPair(word[i], word[i + 1])) alt++;
+    }
+    return pairs ? alt / pairs : 0;
   }
 
-  function countPairs(word, pairs) {
+  function rolloverWords() {
+    const pool = window.WORDS_LARGE.filter((w) => w.length >= 3 && w.length <= 8 && alternationRatio(w) >= 0.72);
+    const list = pool.length >= 40 ? pool : window.WORDS_200;
+    return randomWords(list);
+  }
+
+  // ------------------------------------------------ weak bigrams & trigrams
+
+  const DEFAULT_BIGRAMS = ["ed", "de", "ce", "un", "my", "br", "gr", "ft", "ny", "lo", "ol", "ki", "sw", "rt", "tr"];
+  const DEFAULT_TRIGRAMS = ["the", "ing", "and", "ion", "ent", "for", "tha", "ter", "ere", "her", "hat", "his"];
+
+  function weakPairList(sessions, kind = "bigrams") {
+    if (kind === "trigrams") {
+      const rows = RT.stats.weakTrigrams(sessions);
+      if (rows.length < 10) return { items: DEFAULT_TRIGRAMS.slice(0, 8), fromHistory: false, kind };
+      return { items: rows.slice(0, 8).map((r) => r.tg), fromHistory: true, rows: rows.slice(0, 8), kind };
+    }
+    const rows = RT.stats.weakBigrams(sessions);
+    if (rows.length < 16) return { items: DEFAULT_BIGRAMS.slice(0, 8), fromHistory: false, kind };
+    return { items: rows.slice(0, 8).map((r) => r.bg), fromHistory: true, rows: rows.slice(0, 8), kind };
+  }
+
+  function countMatches(text, items) {
+    const s = text.toLowerCase();
     let n = 0;
-    const w = word.toLowerCase();
-    for (let i = 0; i < w.length - 1; i++) if (pairs.includes(w.slice(i, i + 2))) n++;
+    for (const it of items) {
+      let idx = s.indexOf(it);
+      while (idx !== -1) {
+        n++;
+        idx = s.indexOf(it, idx + 1);
+      }
+    }
     return n;
   }
 
-  // Words packed with your weak pairs, mixed with some common words so it still flows.
-  function pairWords(pairs) {
-    const scored = window.WORDS_LARGE.map((w) => ({ w, n: countPairs(w, pairs) })).filter((x) => x.n > 0);
+  function pairWords(items) {
+    const scored = window.WORDS_LARGE.map((w) => ({ w, n: countMatches(w, items) })).filter((x) => x.n > 0);
     const weighted = [];
     for (const x of scored) for (let k = 0; k < x.n; k++) weighted.push(x.w);
     let prev = "";
     const take = (n) => {
       const out = [];
       while (out.length < n) {
-        const w = Math.random() < 0.75 && weighted.length ? pick(weighted) : pick(window.WORDS_200);
+        const w = Math.random() < 0.78 && weighted.length ? pick(weighted) : pick(window.WORDS_200);
         if (w !== prev) { out.push(w); prev = w; }
       }
       return out;
@@ -113,19 +158,29 @@
     return { initial: () => take(80), more: take };
   }
 
-  // A quote or paragraph with a lot of your weak pairs in it.
-  function pairText(pairs) {
+  function pairText(items) {
     const ranked = window.TEXTS
       .filter((t) => t.words <= 130)
-      .map((t) => ({ t, score: countPairs(t.text, pairs) / t.text.length }))
+      .map((t) => ({ t, score: countMatches(t.text, items) / t.text.length }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 12);
     return pick(ranked).t;
   }
 
+  // --------------------------------------------------- finger-zone warm-up
+
+  // Targets weakest individual keys from history (or home/pinky stretch keys by default).
+  function weakKeyWords(sessions) {
+    const map = RT.stats.weakKeys(sessions, 4);
+    const ranked = Object.values(map).sort((a, b) => b.score - a.score).slice(0, 6).map((x) => x.key);
+    const keys = ranked.length >= 3 ? ranked : ["p", "q", "b", "c", "v", "w"];
+    const scored = window.WORDS_LARGE.filter((w) => keys.some((k) => w.includes(k)));
+    const list = scored.length >= 40 ? scored : window.WORDS_200;
+    return { keys, fromHistory: ranked.length >= 3, source: randomWords(list) };
+  }
+
   // -------------------------------------------------------- trouble words
 
-  // Words you hesitate on come back until you type each one smoothly twice.
   function troubleDrill(words, baseline) {
     const need = 2;
     const fresh = () => new Map(words.map((w) => [w, 0]));
@@ -158,7 +213,6 @@
       done: () => pool.size === 0,
       status: () => `${total - pool.size}/${total} cleared`,
       remaining: () => [...pool.keys()],
-      // Start over, when the test restarts or you do the same drill again.
       reset() {
         pool = fresh();
         prev = "";
@@ -166,7 +220,7 @@
     };
   }
 
-  // ------------------------------------------------------- lesson sources
+  // ---------------------------------------------------------- skill sources
 
   const CHUNK_WORDS = () => window.WORDS_LARGE.filter((w) => /(ing|tion|ed|ly|er|ment)$/.test(w) && w.length <= 9);
 
@@ -174,7 +228,6 @@
     return randomWords(window.WORDS_200.slice(0, 100).concat(shuffle(CHUNK_WORDS()).slice(0, 60)));
   }
 
-  // Text with plenty of capitals and punctuation, for the Shift lesson.
   function capitalText() {
     const ranked = window.TEXTS
       .filter((t) => t.words >= 25 && t.words <= 90)
@@ -186,7 +239,8 @@
 
   RT.sources = {
     normalize, simplify, toWords, themes, chooseText, textSource,
-    randomWords, weakPairList, pairWords, pairText, troubleDrill, commonWords, capitalText,
-    KINDS,
+    randomWords, progressiveWords, rolloverWords,
+    weakPairList, pairWords, pairText, weakKeyWords, troubleDrill,
+    commonWords, capitalText, KINDS,
   };
 })();

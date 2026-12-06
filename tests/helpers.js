@@ -1,6 +1,4 @@
-// Shared helpers for the Node tests (run with: node --test tests/).
-// The app's scripts are written for the browser, so they're loaded into a sandbox
-// with just enough of a browser (window, localStorage, document) for their logic.
+// Shared Node test helpers for Road to 100 WPM v2.
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -23,7 +21,6 @@ function sandbox(extra = {}) {
     ...extra,
   };
   ctx.window = ctx;
-  // window events: scripts can listen, and tests can fire them with ctx.fire(type, event)
   const listeners = {};
   ctx.addEventListener = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
   ctx.removeEventListener = (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); };
@@ -39,32 +36,45 @@ function load(files, ctx = sandbox()) {
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 
 /**
- * A scripted typist. Drives the engine's own recording code (RT.recorder in js/engine.js,
- * so load that file) and returns the record the engine hands to RT.stats.compute.
- * script: [key, msSincePreviousKey][], where key is a character, " " or "BS" (backspace).
+ * Scripted typist driving RT.recorder in js/engine.js.
+ * script: [key, msSincePreviousKey, extraMeta?][]
+ * where key is a character, " ", "BS", or "WBS" (whole-word backspace).
  */
 function simulate(RT, words, script, { durationMs } = {}) {
   const R = RT.recorder;
   if (!R) throw new Error("simulate needs js/engine.js loaded");
   const s = R.create(words);
   let t = 0;
-  for (const [k, dt] of script) {
-    if (durationMs && t + dt > durationMs) break; // a timed test ends at its limit
+  for (const entry of script) {
+    const [k, dt, meta] = entry;
+    if (durationMs && t + dt > durationMs) break;
     t += dt;
-    while (t >= (s.snapshots.length + 1) * 1000) s.snapshots.push(RT.stats.correctChars(words, s.typed, s.wi));
+    while (t >= (s.snapshots.length + 1) * 1000) {
+      s.snapshots.push(RT.stats.correctChars(words, s.typed, s.wi));
+    }
     if (k === "BS") R.backspace(s, t, false);
-    else if (k === " ") { if (R.space(s, t) && s.wi < words.length - 1) s.wi++; }
-    else R.char(s, k, t, null);
+    else if (k === "WBS") R.backspace(s, t, true);
+    else if (k === " ") {
+      if (R.space(s, t, meta && meta.roll) && s.wi < words.length - 1) s.wi++;
+    } else {
+      R.char(s, k, t, meta || null);
+    }
   }
   return R.recordOf(s, durationMs || t, false);
 }
 
-// Every word typed correctly at a steady pace (msPerKey between all keys, spaces included).
-function steadyScript(words, msPerKey) {
+function steadyScript(words, msPerKey, rollPattern = null) {
   const script = [];
+  let idx = 0;
   words.forEach((w, j) => {
-    for (const c of w) script.push([c, msPerKey]);
-    if (j < words.length - 1) script.push([" ", msPerKey]);
+    for (const c of w) {
+      const meta = rollPattern ? { roll: rollPattern(idx++) ? 1 : 0 } : null;
+      script.push([c, msPerKey, meta]);
+    }
+    if (j < words.length - 1) {
+      const meta = rollPattern ? { roll: rollPattern(idx++) ? 1 : 0 } : null;
+      script.push([" ", msPerKey, meta]);
+    }
   });
   return script;
 }

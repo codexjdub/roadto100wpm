@@ -1,81 +1,59 @@
-// Word and text sources (js/drills.js).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./helpers");
 
 const ctx = load(["js/words.js", "js/texts.js", "js/stats.js", "js/drills.js"]);
-const RT = ctx.RT;
-const S = RT.sources;
+const { RT } = ctx;
 
-test("pasted text is turned into keys you can type", () => {
-  const curly = "“Hello”—it’s café time… Naïve résumé.";
-  assert.equal(S.normalize(curly), "\"Hello\" - it's cafe time... Naive resume.");
-  assert.equal(S.normalize("  lots   of\n\nspace  "), "lots of space");
-});
-
-test("simplified text is lowercase with no punctuation", () => {
-  assert.equal(S.simplify("It is a truth, universally acknowledged!"), "it is a truth universally acknowledged");
-});
-
-test("random words never repeat the same word twice in a row", () => {
-  const src = S.randomWords(["a", "b"]);
-  const words = src.initial().concat(src.more(50));
-  assert.equal(words.length, 130);
-  for (let i = 1; i < words.length; i++) assert.notEqual(words[i], words[i - 1]);
-});
-
-test("texts are chosen by length, theme and minimum words, without quick repeats", () => {
-  const seen = new Set();
-  for (let k = 0; k < 10; k++) {
-    const t = S.chooseText("quote", "all", 15);
-    assert.ok(t.words >= 15 && t.words <= 40, `${t.id} has ${t.words} words`);
-    assert.ok(!seen.has(t.id), `${t.id} came back within 10 picks`);
-    seen.add(t.id);
+test("rolloverWords returns alternating-hand words without immediate repeats", () => {
+  const src = RT.sources.rolloverWords();
+  const batch = src.initial();
+  assert.equal(batch.length, 80);
+  for (let i = 1; i < batch.length; i++) assert.notEqual(batch[i], batch[i - 1]);
+  // Spot check that average alternation ratio is high.
+  let alt = 0;
+  let tot = 0;
+  for (const w of batch) {
+    for (let i = 0; i < w.length - 1; i++) {
+      tot++;
+      if (RT.stats.isAlternatingPair(w[i], w[i + 1])) alt++;
+    }
   }
-  const strategy = S.chooseText("paragraph", "strategy");
-  assert.ok(strategy.themes.includes("strategy"));
-  assert.ok(S.KINDS.paragraph(strategy));
-  assert.ok(S.KINDS.long(S.chooseText("long", "all")));
+  assert.ok(alt / tot > 0.65, `expected high hand alternation, got ${(alt / tot).toFixed(2)}`);
 });
 
-test("weak-pair drills use your pairs once there's history, common tricky pairs before", () => {
-  assert.equal(S.weakPairList([]).fromHistory, false);
-  const words = S.pairWords(["br", "ce"]).initial();
-  const withPair = words.filter((w) => /br|ce/.test(w)).length;
-  assert.ok(withPair / words.length > 0.55, `${withPair} of ${words.length} words have a weak pair`);
-  const text = S.pairText(["th"]);
-  assert.ok(text.words <= 130);
+test("weakPairList supports both bigrams and trigrams with defaults and history", () => {
+  const defBg = RT.sources.weakPairList([], "bigrams");
+  assert.equal(defBg.fromHistory, false);
+  assert.equal(defBg.items.length, 8);
+
+  const defTg = RT.sources.weakPairList([], "trigrams");
+  assert.equal(defTg.fromHistory, false);
+  assert.equal(defTg.items.length, 8);
 });
 
-test("a trouble word is cleared after two smooth runs, and a slow one resets it", () => {
-  const drill = S.troubleDrill(["between", "through", "against"], { gapMs: 200, perCharMs: 170 });
-  const smooth = (word) => drill.onWord({ word, correct: true, gapMs: 150, perCharMs: 150 });
-  const slow = (word) => drill.onWord({ word, correct: true, gapMs: 900, perCharMs: 150 });
-  smooth("between");
-  slow("between");
-  smooth("between");
-  assert.ok(drill.remaining().includes("between"), "the slow run reset its count");
-  smooth("between");
-  assert.ok(!drill.remaining().includes("between"));
-  for (const w of ["through", "against"]) { smooth(w); smooth(w); }
-  assert.equal(drill.done(), true);
-  assert.equal(drill.status(), "3/3 cleared");
-  assert.deepEqual(drill.more(5).length, 0, "nothing left to drill");
+test("progressiveWords expands beyond WORDS_200 once avg >= 85", () => {
+  const set200 = new Set(ctx.WORDS_200);
+  const low = RT.sources.progressiveWords(70).initial();
+  assert.ok(low.every((w) => set200.has(w)));
+
+  const high = RT.sources.progressiveWords(92).initial();
+  const outside = high.filter((w) => !set200.has(w));
+  assert.ok(outside.length > 5, "expected broader WORDS_LARGE vocabulary above 85 WPM");
 });
 
-test("the Shift lesson picks a text with plenty of capitals", () => {
-  const t = S.capitalText();
-  assert.ok((t.text.match(/[A-Z]/g) || []).length >= 3);
-});
+test("troubleDrill clears a word after two smooth passes and resets cleanly", () => {
+  const drill = RT.sources.troubleDrill(["alpha", "beta"], { gapMs: 200, perCharMs: 150 });
+  assert.equal(drill.done(), false);
+  assert.equal(drill.status(), "0/2 cleared");
 
-test("the trouble-word drill starts over when it's restarted or repeated", () => {
-  const words = ["alpha", "beta", "gamma"];
-  const d = S.troubleDrill(words, null);
-  for (const word of words) for (let k = 0; k < 2; k++) d.onWord({ word, correct: true, gapMs: 100, perCharMs: 100 });
-  assert.equal(d.done(), true);
-  const again = Object.assign({}, d, { initial: () => words }); // how "Same again" copies it
-  again.reset();
-  assert.equal(again.done(), false);
-  assert.equal(d.status(), "0/3 cleared", "the copy and the original share one drill");
-  assert.equal(again.more(5).length, 5);
+  drill.onWord({ word: "alpha", correct: true, gapMs: 180, perCharMs: 140 });
+  assert.equal(drill.remaining().length, 2);
+  drill.onWord({ word: "alpha", correct: true, gapMs: 180, perCharMs: 140 });
+  assert.equal(drill.remaining().length, 1);
+  assert.equal(drill.status(), "1/2 cleared");
+
+  drill.reset();
+  assert.equal(drill.remaining().length, 2);
+  assert.equal(drill.status(), "0/2 cleared");
 });

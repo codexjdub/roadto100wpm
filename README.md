@@ -1,45 +1,49 @@
-# Road to 100
+# Road to 100 WPM
 
-A typing trainer for getting from the 60s to 100 words per minute. Beyond measuring your speed, it finds what slows you down: pauses before words, slow letter pairs, and typos along with how long they take to fix. Then it builds practice around those.
+A research-backed typing coach built from the ground up to take you to **100 words per minute** — focusing on the habits that actually break plateaus: consistent finger mapping, key overlap (40–70% rollover), eyes-up read-ahead, quick typo recovery, and fast/clean daily intervals.
 
-**Use it here:** https://codexjdub.github.io/Roadto100wps/
+**Use it here:** https://codexjdub.github.io/roadto100wpm/
 
-## What's in it
+## Three simple tabs
 
-- **Home.** Always shows your next step. On a first visit: measure your starting speed, try the daily routine, then the lessons. After that: today's routine, your average and streak, your next lesson, and a month calendar: each practice day shaded teal by its average speed (darker is faster), routine days checked and joined into streaks, the best day starred, and the month's totals above it.
-- **Practice.** 15, 30 or 60 second word tests, scored the same way as Monkeytype so the numbers compare directly. Also quotes, paragraphs and long passages from classic books, *The Art of War* and Wikipedia, with an option to type them in lowercase without punctuation.
-- **Results that explain themselves.** A per-second speed graph with each slowdown numbered and labeled (for example "right after a typo in 'between'"), what your typos cost, the words you paused on, and your slowest letter pairs.
-- **Daily routine.** About 20 minutes in a set order: a weak-pair warm-up, 10 runs taking turns between pushing past your pace and typing cleanly, trouble words, real text, and a 60-second check once a week. It picks up where you left off that day, stops early if your accuracy drops (a sign you're tired), and keeps a streak.
-- **Drills.** Words or sentences full of your slowest letter pairs, and a trouble-word drill that brings back each word you hesitate on until you type it smoothly twice.
-- **Lessons.** Seven short lessons (reading ahead, no stalls, typo recovery, common words, Shift and punctuation, push and clean, relaxed hands), each with an exercise and a target to pass.
-- **Progress.** Speed, accuracy and consistency by day against the 100 WPM goal, plus your weak spots over time.
+- **Today (`#/today` & `#/session`).** Always gives you one clear next step. First visit: a 60-second starting speed check. Every day after: your adaptive 20-minute routine tailored to your current phase (Phase 1 Mechanics → Phase 2 Rollover & Flow → Phase 3 Breaking to 100 WPM), plus the single biggest thing slowing you down right now.
+- **Practice (`#/practice`).** Plain-English cards for every drill and all 8 short technique lessons — Speed Test (with optional moving pace guide), Real Sentences (books & Wikipedia), Key Overlap (Rollover), Read-Ahead Drill (hides the current word on first key), Fix Your Slowest Pairs (bigrams & trigrams), Trouble Words (clears each word smoothly twice), Type Your Own Text, and Lessons 1–8.
+- **Progress (`#/progress`).** Your monthly consistency calendar, speed/accuracy/key-overlap trends against the 100 WPM goal line, an interactive 26-key QWERTY weakness map, slowest letter pairs & 3-letter chunks, and JSON backup/restore.
 
 ## Your data
 
-Everything is saved in your browser's localStorage, and nothing is sent anywhere. Use **Export history** on the Progress page to back it up or move it to another computer.
+Everything stays locally in your browser (`localStorage` key `rt100.v2`) and nothing is sent anywhere. Use **Export backup (JSON)** on the Progress tab to back up or move devices.
 
-## Running it locally
+## Running locally
 
-Open `index.html` in a browser. There's no build step and there are no dependencies.
+Open `index.html` in any browser (or serve with `python3 -m http.server`). Zero build step, zero dependencies.
 
 ## Tests
 
-Two sets of tests, neither needing anything installed beyond Node and Chrome. GitHub runs both on every push (see the Actions tab).
+GitHub Actions runs both suites on every push:
 
-- **Logic tests** for scoring (run on the engine's own keystroke recording), slowdown detection, letter pairs, drills, lesson targets, the text collection, saving, importing and syncing history across tabs, and the routine's steps:
+- **Unit tests (Node):**
 
   ```bash
   node --test tests/*.test.js
   ```
 
-- **Browser tests** that load the real app and type into it: text never vanishing past five lines, results with nothing broken, typo costs, the theme button, the calendar, drills that start over, AltGr keys, importing, lessons that idle runs can't pass, a full daily routine, and no "null" or "NaN" on any page. Run them headless with `bash tools/browser_tests.sh`, or open `tests/browser.html` from any local web server to watch them run. They use separate test storage, so your history is never touched.
+- **End-to-end browser tests (headless Chrome):**
+
+  ```bash
+  bash tools/browser_tests.sh
+  ```
 
 ## Versions
 
-The footer shows which version you're running, and tells you when the site has a newer one. Before pushing a change, run `python3 tools/bump_version.py <new version>`. It updates `version.json`, the version in `index.html`, and the `?v=` on every file link, so browsers load the new files instead of cached ones.
+Before pushing a release, bump the version everywhere (`version.json`, `index.html`, and `?v=` asset links):
+
+```bash
+python3 tools/bump_version.py <new-version>
+```
 
 ## Texts and licenses
 
-- Classic texts are in the public domain and come from [Project Gutenberg](https://www.gutenberg.org/). Each text is cut word for word from its source; only curly quotes, dashes and accented letters were changed to characters you can type.
-- Wikipedia excerpts are by Wikipedia contributors, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were lightly edited for typing: pronunciations and non-English scripts were removed, and special characters were replaced. Each entry in `js/texts.js` links to the exact article revision used, and the edited excerpts are available under the same license.
-- `tools/build_texts.py` rebuilds `js/texts.js`. It downloads each source and cuts out the text between a start and an end phrase, so adding a quote means adding one line with its anchors.
+- Classic literature excerpts are public domain via [Project Gutenberg](https://www.gutenberg.org/).
+- Wikipedia excerpts are by Wikipedia contributors under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), lightly edited for typing with revision links preserved in `js/texts.js`.
+- `tools/build_texts.py` rebuilds `js/texts.js` from source anchors.
