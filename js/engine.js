@@ -217,7 +217,7 @@
     const hudRoll = h("span", { class: "hud-val" }, "\u2014");
     const hudStatus = h("span", { class: "hud-status" }, "");
     const hudPace = opts.paceWpm
-      ? h("span", { class: "hud-pace" }, `Pace caret ${Math.round(opts.paceWpm)} WPM`)
+      ? h("span", { class: "hud-pace" }, `Target ${Math.round(opts.paceWpm)} WPM`)
       : null;
 
     const hud = h("div", { class: "stage-hud" },
@@ -232,8 +232,7 @@
 
     const wordsEl = h("div", { class: "words" });
     const caretEl = h("div", { class: "caret", "aria-hidden": "true" });
-    const paceEl = opts.paceWpm ? h("div", { class: "pace-caret", "aria-hidden": "true" }) : null;
-    const viewport = h("div", { class: "words-viewport" }, wordsEl, caretEl, paceEl);
+    const viewport = h("div", { class: "words-viewport" }, wordsEl, caretEl);
     const input = h("input", {
       class: "sr-input",
       type: "text",
@@ -352,33 +351,6 @@
       caretEl.style.height = `${Math.round(hPx)}px`;
     }
 
-    function positionPaceCaret(elapsedMs) {
-      if (!paceEl || !opts.paceWpm) return;
-      const charsSoFar = (opts.paceWpm * 5 * elapsedMs) / 60000;
-      let rem = Math.floor(charsSoFar);
-      let wi = 0;
-      while (wi < s.words.length - 1 && rem > s.words[wi].length) {
-        rem -= s.words[wi].length + 1;
-        wi++;
-      }
-      const el = wordEls[wi];
-      if (!el) { paceEl.style.opacity = "0"; return; }
-      const ci = Math.min(rem, el.children.length);
-      const target = ci < el.children.length ? el.children[ci] : null;
-      const y = (el.offsetTop + (target ? target.offsetTop : 0)) - scrollY;
-      if (y < -10 || y > viewport.clientHeight + 10) {
-        paceEl.style.opacity = "0";
-        return;
-      }
-      const x = target
-        ? el.offsetLeft + target.offsetLeft
-        : el.offsetLeft + (el.lastElementChild ? el.lastElementChild.offsetLeft + el.lastElementChild.offsetWidth : 0);
-      const hPx = (target && target.offsetHeight) || el.offsetHeight * 0.78 || 28;
-      paceEl.style.opacity = "0.55";
-      paceEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-      paceEl.style.height = `${Math.round(hPx)}px`;
-    }
-
     function nextExpectedChar() {
       const w = s.words[s.wi];
       if (!w) return null;
@@ -388,12 +360,17 @@
     }
 
     function updateHud(nowMs) {
+      const targetWpm = opts.paceWpm ? Math.round(opts.paceWpm) : null;
       if (!startTs) {
         hudTime.textContent = opts.seconds ? `${opts.seconds}s` : "0s";
         hudWpm.textContent = "\u2014";
         hudAcc.textContent = "\u2014";
         hudRoll.textContent = "\u2014";
         hudStatus.textContent = opts.source.status ? opts.source.status() : "";
+        if (hudPace && targetWpm) {
+          hudPace.textContent = `Target ${targetWpm} WPM`;
+          hudPace.classList.remove("on-pace");
+        }
         return;
       }
       const elapsed = Math.max(1, nowMs - startTs);
@@ -404,10 +381,20 @@
         hudTime.textContent = `${Math.floor(elapsed / 1000)}s`;
       }
       const charsOk = RT.stats.correctChars(s.words, s.typed, s.wi);
-      hudWpm.textContent = elapsed >= 600 ? String(Math.round(RT.stats.wpmOf(charsOk, elapsed))) : "\u2014";
+      const liveWpm = elapsed >= 600 ? Math.round(RT.stats.wpmOf(charsOk, elapsed)) : null;
+      hudWpm.textContent = liveWpm != null ? String(liveWpm) : "\u2014";
       hudAcc.textContent = lastTotalPresses > 0 ? `${Math.round((lastGoodCount / lastTotalPresses) * 100)}%` : "\u2014";
       hudRoll.textContent = liveRollTotal >= 5 ? `${Math.round((liveRollCount / liveRollTotal) * 100)}%` : "\u2014";
       hudStatus.textContent = opts.source.status ? opts.source.status() : "";
+      if (hudPace && targetWpm) {
+        if (liveWpm != null) {
+          hudPace.textContent = `${liveWpm} / ${targetWpm} WPM`;
+          hudPace.classList.toggle("on-pace", liveWpm >= targetWpm);
+        } else {
+          hudPace.textContent = `Target ${targetWpm} WPM`;
+          hudPace.classList.remove("on-pace");
+        }
+      }
     }
 
     function checkBuffer() {
@@ -450,7 +437,6 @@
         idleMs = Math.max(idleMs, now - idleStart);
       }
       updateHud(now);
-      if (paceEl) positionPaceCaret(elapsed);
       if (opts.seconds && elapsed >= opts.seconds * 1000) {
         finish(false);
         return;
@@ -468,12 +454,6 @@
       }
     }
 
-    function animatePace() {
-      if (finished || !startTs) return;
-      positionPaceCaret(performance.now() - startTs);
-      rafId = requestAnimationFrame(animatePace);
-    }
-
     function startIfNeeded(now) {
       if (startTs) return 0;
       startTs = now;
@@ -481,10 +461,6 @@
       stage.classList.add("started");
       prompt.hidden = true;
       timerId = setInterval(tick, 100);
-      if (paceEl) {
-        positionPaceCaret(0);
-        rafId = requestAnimationFrame(animatePace);
-      }
       if (opts.onStart) opts.onStart();
       return 0;
     }
@@ -664,7 +640,6 @@
       if (wordEls.length) wordEls[0].classList.add("active");
       stage.classList.remove("started");
       prompt.hidden = false;
-      if (paceEl) paceEl.style.opacity = "0";
       if (guide) guide.update(nextExpectedChar());
       updateHud(0);
       requestAnimationFrame(() => positionCaret());

@@ -146,21 +146,18 @@
       assert(guide.querySelector(".fg-dot.on"), "Expected active finger dot highlighted");
     }],
 
-    ["Ghost pace guide renders and activates on Speed Test push pace", async () => {
+    ["Speed target shows quiet HUD badge with zero second cursor in the text", async () => {
       const win = frame.contentWindow;
       await go(win, "#/practice/words");
       const sel = win.document.getElementById("pace-select");
-      assert(sel, "Expected labeled Pace guide select");
+      assert(sel, "Expected labeled Speed target select");
       sel.value = "push";
       sel.dispatchEvent(new win.Event("change", { bubbles: true }));
       await waitFrame();
 
-      const caret = win.document.querySelector(".pace-caret");
-      assert(caret, "Expected .pace-caret element");
-      const firstChar = win.document.querySelector(".word").textContent[0];
-      await typeText(win, firstChar, { delayMs: 20, rollover: false });
-      await sleep(160);
-      assert(parseFloat(caret.style.opacity || "0") > 0, "Expected pace caret visible once started");
+      assert(!win.document.querySelector(".pace-caret"), "Should not render a second cursor inside the text");
+      const badge = win.document.querySelector(".hud-pace");
+      assert(badge && badge.textContent.includes("WPM"), "Expected quiet HUD target badge");
     }],
 
     ["Theme toggle switches data-theme and persists", async () => {

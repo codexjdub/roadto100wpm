@@ -160,7 +160,7 @@
           id: "pushclean",
           name: "Push & clean",
           runs: 8,
-          about: "Alternating 30s bursts: push +12 WPM raw (with pace caret), then lock in 98% accuracy.",
+          about: "Alternating 30s bursts: push +12 WPM raw, then lock in 98% accuracy.",
           run(ctx, k) {
             if (k % 2 === 0) {
               const pace = Math.round(ctx.avg + 12);
@@ -174,7 +174,7 @@
                   fingerGuide: ctx.settings.fingerGuide === "on",
                 },
                 meta: { mode: "words", seconds: 30, label: "Session: push" },
-                goal: `Chase ${pace} WPM raw with the pace caret. Keep eyes 1 word ahead; mistakes are fine here.`,
+                goal: `Aim for ${pace} WPM raw. Keep eyes 1 word ahead; mistakes are fine here.`,
               };
             }
             return {
@@ -243,7 +243,7 @@
         id: "pushclean",
         name: "Push & clean (broad vocab)",
         runs: 10,
-        about: "10 alternating 30s runs (+15 WPM push with pace caret, then 98% clean) blending in 1,200-word English past 85 WPM.",
+        about: "10 alternating 30s runs (+15 WPM push, then 98% clean) blending in 1,200-word English past 85 WPM.",
         run(ctx, k) {
           if (k % 2 === 0) {
             const pace = Math.round(ctx.avg + 15);
@@ -257,7 +257,7 @@
                 fingerGuide: ctx.settings.fingerGuide === "on",
               },
               meta: { mode: "words", seconds: 30, label: "Session: push" },
-              goal: `Chase ${pace} WPM raw with the pace caret. Overlap keystrokes; mistakes are fine here.`,
+              goal: `Aim for ${pace} WPM raw. Overlap keystrokes; mistakes are fine here.`,
             };
           }
           return {

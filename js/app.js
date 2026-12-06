@@ -202,7 +202,7 @@
       id: "words",
       badge: "Speed check",
       title: "Speed Test",
-      desc: "Timed 15s, 30s, or 60s word test scored like Monkeytype. Optionally turn on a moving pace guide.",
+      desc: "Timed 15s, 30s, or 60s word test scored like Monkeytype. Optionally set a quiet speed target in the header.",
       action: "Start speed test",
     },
     {
@@ -340,13 +340,13 @@
           h("option", { value: "200", selected: st.wordList === "200" }, "Top 200 common"),
           h("option", { value: "large", selected: st.wordList === "large" }, "1,200 everyday words"),
         )),
-        field("Pace guide", h("select", {
+        field("Speed target", h("select", {
           class: "select",
           id: "pace-select",
           onchange: (e) => { paceMode = e.target.value; renderPracticeMode(main, modeId); },
         },
           h("option", { value: "off", selected: paceMode === "off" }, "Off"),
-          h("option", { value: "push", selected: paceMode === "push" }, `Push pace (${Math.round(avg + 15)} WPM)`),
+          h("option", { value: "push", selected: paceMode === "push" }, `Push target (${Math.round(avg + 15)} WPM)`),
           h("option", { value: "goal", selected: paceMode === "goal" }, "100 WPM goal"),
         )),
         fingerCheck,
