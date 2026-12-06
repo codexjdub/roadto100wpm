@@ -117,6 +117,11 @@
       assert(last.rollover && last.rollover.pct > 50, `Expected rollover > 50%, got ${JSON.stringify(last.rollover)}`);
       assert(win.document.querySelector(".result-card"), "Expected result card rendered");
       checkNoBrokenText(win, "#/practice/text result");
+
+      // Pressing Enter right after finishing should immediately start the next run.
+      win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+      await sleep(60);
+      assert(!win.document.querySelector(".result-card"), "Expected Enter to advance to the next run");
     }],
 
     ["Read-ahead drill masks active word on first keystroke", async () => {

@@ -59,8 +59,11 @@
 
   window.addEventListener("keydown", (e) => {
     if (!activeKeys) return;
-    const tag = document.activeElement && document.activeElement.tagName;
-    if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
+    const el = document.activeElement;
+    const tag = el && el.tagName;
+    if (tag === "TEXTAREA" || tag === "SELECT") return;
+    if (tag === "INPUT" && !el.classList.contains("sr-input")) return;
+    if ((tag === "BUTTON" || tag === "A") && e.key === "Enter") return;
     if (e.key === "Enter" && activeKeys.onEnter) {
       e.preventDefault();
       activeKeys.onEnter();

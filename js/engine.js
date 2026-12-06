@@ -427,6 +427,7 @@
       if (finished) return;
       finished = true;
       stopTimers();
+      input.blur();
       const now = performance.now();
       const durationMs = opts.seconds && startTs
         ? Math.min(opts.seconds * 1000, now - startTs)
